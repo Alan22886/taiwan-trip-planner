@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111512">
+  <meta name="color-scheme" content="dark">
+  <title>台湾旅行 · 多人行程</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="top-inner">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">TW</span>
+        <div><h1>台湾旅行</h1><p>2026.12.20 — 2027.01.06</p></div>
+      </div>
+      <div class="top-actions">
+        <span id="connection" class="status" role="status">连接中</span>
+        <button id="export" type="button">导出</button>
+        <button id="manage" type="button">人员管理</button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <section class="schedule" aria-labelledby="table-title">
+      <div class="section-title">
+        <div><h2 id="table-title">多人行程表</h2><p id="schedule-info">12 月 20 日至 1 月 6 日 · 台湾时间</p></div>
+        <div id="view-toggle" class="segmented" role="group" aria-label="行程表视图">
+          <button type="button" data-mode="overview" aria-pressed="true">全天概览</button>
+          <button type="button" data-mode="detail" aria-pressed="false">早中晚</button>
+        </div>
+      </div>
+      <div class="toolbar">
+        <div class="identity-controls">
+          <label class="sr-only" for="identity">选择姓名</label>
+          <select id="identity"><option value="">选择你的姓名</option></select>
+          <button id="unlock" type="button">输入编辑码</button>
+          <button id="batch" class="primary" type="button" disabled>批量编辑</button>
+        </div>
+        <div class="table-controls">
+          <label class="sr-only" for="city">按城市筛选</label>
+          <select id="city"><option value="">全部城市</option></select>
+          <div class="scroll-controls" role="group" aria-label="滚动日期">
+            <button type="button" id="prev" aria-label="向左滚动日期">‹</button>
+            <button type="button" id="next" aria-label="向右滚动日期">›</button>
+          </div>
+        </div>
+      </div>
+      <div id="grid-frame" class="grid-frame" role="region" aria-label="多人行程表，可横向滚动" tabindex="0">
+        <table id="grid"><caption class="sr-only">台湾旅行每日行程，行是人员，列是日期</caption></table>
+      </div>
+      <div id="legend" class="legend" aria-label="地点颜色图例"></div>
+    </section>
+
+    <section class="summary" aria-labelledby="summary-title">
+      <div class="section-title">
+        <div><h2 id="summary-title">行程重合</h2><p>按日期和时段查看同城人数及名单</p></div>
+        <div class="summary-actions">
+          <button type="button" data-festival="2026-12-25">圣诞节</button>
+          <button type="button" data-festival="2026-12-31">跨年夜</button>
+          <label for="summary-date" class="sr-only">查看日期</label>
+          <select id="summary-date"></select>
+        </div>
+      </div>
+      <div id="summary-slots" class="summary-slots"></div>
+      <div class="summary-bottom">
+        <details><summary>同城日期一览 <span id="overlap-count"></span></summary><div id="overlap-days"></div></details>
+        <details><summary>未填完整 <span id="missing-count"></span></summary><div id="missing-people"></div></details>
+      </div>
+    </section>
+  </main>
+  <footer><span>台湾旅行 · 共同编辑</span><span>12/20 — 1/6 · GMT+8</span></footer>
+  <dialog id="modal" aria-labelledby="modal-title"><div id="modal-content"></div></dialog>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

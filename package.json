@@ -1,0 +1,12 @@
+{
+  "name": "taiwan-trip-planner",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.112.4"
+  }
+}
