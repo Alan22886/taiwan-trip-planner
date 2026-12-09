@@ -93,8 +93,8 @@ async function connect(invite) {
   state.invite = invite;
   state.ready = true;
   state.live = false;
+  state.snapshot = '';
   updateSnapshot(data);
-  render();
   if (store.demo) {
     connection('本地示例');
     return;
@@ -168,7 +168,9 @@ function renderGrid() {
   $('grid').innerHTML = `<caption class="sr-only">台湾旅行每日行程，行是人员，列是日期</caption>
     <thead><tr><th scope="col" class="person-col person-head">姓名</th>${head}</tr></thead>
     <tbody>${rows || `<tr><th scope="row" class="person-col">—</th><td colspan="18" class="empty-state">
-    ${state.ready ? '还没有人员，请通过「人员管理」添加。' : '请打开旅行邀请链接或输入邀请码。'}</td></tr>`}</tbody>`;
+    ${state.ready ? '还没有人员，请通过「人员管理」添加。' : '请打开旅行邀请链接，或 <button type="button" data-enter-invite disabled>输入邀请码</button>。'}</td></tr>`}</tbody>`;
+  const inviteButton = $('grid').querySelector('[data-enter-invite]');
+  if (inviteButton) inviteButton.disabled = !store || store.demo;
   if (focus) {
     if (focus.summaryDay) $('grid').querySelector(`[data-summary-day="${focus.summaryDay}"]`)?.focus({preventScroll: true});
     else if (focus.edit) {
@@ -517,7 +519,8 @@ $('view-toggle').addEventListener('click', event => {
   renderGrid();
 });
 $('grid').addEventListener('click', event => {
-  const {edit, day, slot, summaryDay} = event.target.closest('button')?.dataset || {};
+  const {edit, day, slot, summaryDay, enterInvite} = event.target.closest('button')?.dataset || {};
+  if (enterInvite !== undefined) askInvite();
   if (summaryDay) {
     selectDate(summaryDay);
     $('summary-title').scrollIntoView({block: 'nearest'});
@@ -549,6 +552,7 @@ $('export').addEventListener('click', () => {
 render();
 try {
   store = await openStore();
+  renderGrid();
   if (store.demo || validCode(state.invite)) {
     try { await connect(state.invite); }
     catch (error) {
