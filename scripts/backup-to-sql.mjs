@@ -62,15 +62,12 @@ do $$ begin
   end if;
 end $$;
 create temporary table imported_people (
-  ordering integer, name text, id uuid default gen_random_uuid(),
-  code text default replace(gen_random_uuid()::text, '-', '')
+  ordering integer, name text, id uuid default gen_random_uuid()
 ) on commit drop;
 ${insertPeople}
 insert into public.trip_people (id,name,created_at)
 select id,name,now() + ordering * interval '1 millisecond' from imported_people order by ordering;
-insert into trip_private.person_codes (person_id,code_hash)
-select id,sha256(convert_to(code,'UTF8')) from imported_people;
 ${insertEntries}
-select name, code as edit_code from imported_people order by ordering;
+select count(*) as imported_people from imported_people;
 commit;
 `);

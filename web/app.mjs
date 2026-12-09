@@ -10,15 +10,15 @@ const html = value => String(value ?? '').replace(/[&<>"']/g, char =>
 const option = (value, label) => `<option value="${html(value)}">${html(label)}</option>`;
 const dateOptions = dates.map(date => option(date, `${formatDate(date)} 周${weekday(date)}`)).join('');
 const english = {morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening'};
+const linkToken = new URLSearchParams(location.hash.slice(1)).get('invite') || '';
 const state = {
   people: [], entries: [], index: new Map(), date: dates[0], mode: 'overview', filter: '',
-  person: '', code: '', admin: '', invite: new URLSearchParams(location.hash.slice(1)).get('invite') || '',
+  admin: '', emptyMessage: '正在载入行程…',
   ready: false, live: false, snapshot: '',
 };
 let store, refreshTimer, toastTimer, subscription, refreshing = false, queued = false, resumeFocus;
 
 const entryAt = (person, date, slot) => state.index.get(entryKey(person, date, slot));
-const own = id => state.person === id && Boolean(state.code);
 const nameOf = id => state.people.find(person => person.id === id)?.name;
 const standardCode = code => code.trim().toLowerCase();
 const validCode = code => /^[0-9a-f]{32}$/.test(code);
@@ -43,10 +43,6 @@ function updateSnapshot(data) {
   state.people = data.people;
   state.entries = data.entries;
   state.index = new Map(data.entries.map(entry => [entryKey(entry.person_id, entry.day, entry.slot), entry]));
-  if (!nameOf(state.person)) {
-    state.person = '';
-    state.code = '';
-  }
   render();
 }
 
@@ -58,16 +54,16 @@ async function refresh() {
   }
   refreshing = true;
   try {
-    updateSnapshot(await store.snapshot(state.invite));
+    updateSnapshot(await store.snapshot(linkToken));
     connection(store.demo ? '本地示例' : state.live ? '实时同步' : '定时同步', state.live ? 'live' : '');
   } catch (error) {
     if (error.code === '42501') {
       state.ready = false;
-      state.person = state.code = state.admin = state.snapshot = '';
+      state.admin = state.snapshot = '';
       subscription?.();
+      if ($('modal').open) $('modal').close();
+      setLoadError('链接已失效', '请打开同行者发给你的最新行程链接。');
       updateSnapshot({people: [], entries: []});
-      render();
-      askInvite(error.message);
     } else {
       connection('连接异常 · 将重试', 'error');
     }
@@ -88,9 +84,8 @@ function scheduleRefresh() {
   }, 180);
 }
 
-async function connect(invite) {
-  const data = await store.snapshot(invite);
-  state.invite = invite;
+async function connect() {
+  const data = await store.snapshot(linkToken);
   state.ready = true;
   state.live = false;
   state.snapshot = '';
@@ -109,13 +104,7 @@ async function connect(invite) {
 }
 
 function renderControls() {
-  $('identity').innerHTML = option('', '选择你的姓名') +
-    state.people.map(({id, name}) => option(id, name)).join('');
-  $('identity').value = state.person;
-  $('identity').disabled = !state.ready || !state.people.length;
-  $('unlock').disabled = !state.ready || !state.people.length;
-  $('unlock').textContent = state.code ? '锁定编辑' : '输入编辑码';
-  $('batch').disabled = !state.ready || !state.code;
+  $('batch').disabled = !state.ready || !state.people.length;
   $('export').disabled = !state.ready;
   $('manage').disabled = !state.ready;
   const custom = [...new Set(state.entries.filter(entry => entry.location === 'other').map(entry => entry.custom_location))]
@@ -125,7 +114,7 @@ function renderControls() {
   $('city').innerHTML = option('', '全部城市') + choices.map(([value, label]) => option(value, label)).join('');
   $('city').value = state.filter;
   $('schedule-info').textContent = `${state.people.length} 人 · 18 天 · 台湾时间` +
-    (store?.demo ? ' · 示例修改在刷新后重置' : '');
+    (store?.demo ? ' · 示例修改在刷新后重置' : state.people.length ? ' · 点格子编辑' : '');
 }
 
 function pill(person, date, slot, entry, showSlot) {
@@ -159,18 +148,15 @@ function renderGrid() {
       const single = state.mode === 'overview' && sameDay(entries);
       const contents = single ? pill(person.id, date, 'all', entries[0], false) :
         slots.map((slot, index) => pill(person.id, date, slot, entries[index], true)).join('');
-      return `<td class="date-col ${festivals[date] ? 'holiday' : ''}"><div class="cell">${contents}</div></td>`;
+      return `<td data-day-cell class="date-col ${festivals[date] ? 'holiday' : ''}"><div class="cell">${contents}</div></td>`;
     }).join('');
-    return `<tr><th scope="row" class="person-col" title="${html(person.name)}"><span class="person-name">${html(person.name)}</span>
-      ${own(person.id) ? '<span class="person-own">可编辑</span>' : ''}</th>${cells}</tr>`;
+    return `<tr><th scope="row" class="person-col" title="${html(person.name)}"><span class="person-name">${html(person.name)}</span></th>${cells}</tr>`;
   }).join('');
 
   $('grid').innerHTML = `<caption class="sr-only">台湾旅行每日行程，行是人员，列是日期</caption>
     <thead><tr><th scope="col" class="person-col person-head">姓名</th>${head}</tr></thead>
     <tbody>${rows || `<tr><th scope="row" class="person-col">—</th><td colspan="18" class="empty-state">
-    ${state.ready ? '还没有人员，请通过「人员管理」添加。' : '请打开旅行邀请链接，或 <button type="button" data-enter-invite disabled>输入邀请码</button>。'}</td></tr>`}</tbody>`;
-  const inviteButton = $('grid').querySelector('[data-enter-invite]');
-  if (inviteButton) inviteButton.disabled = !store || store.demo;
+    ${state.ready ? '还没有人员，请通过「人员管理」添加。' : html(state.emptyMessage)}</td></tr>`}</tbody>`;
   if (focus) {
     if (focus.summaryDay) $('grid').querySelector(`[data-summary-day="${focus.summaryDay}"]`)?.focus({preventScroll: true});
     else if (focus.edit) {
@@ -275,72 +261,23 @@ function submit(handler) {
   });
 }
 
-function askInvite(message = '') {
-  openDialog('打开旅行行程', `<form class="modal-body"><label>旅行邀请码
-    <input name="invite" required maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" autofocus></label>
-    <p class="muted">使用朋友分享的邀请链接可直接打开行程。</p>
-    <p class="form-error" data-error role="alert">${html(message)}</p>
-    <div class="form-actions"><button type="submit" class="primary">打开行程</button></div></form>`);
-  submit(async data => {
-    const invite = standardCode(data.get('invite'));
-    if (!validCode(invite)) throw new Error('请输入 32 位旅行邀请码');
-    await connect(invite);
-    history.replaceState(null, '', '#invite=' + invite);
-    $('modal').close();
-  });
-}
-
-function askCode() {
-  if (!state.person) {
-    $('identity').focus();
-    toast('请先选择你的姓名');
-    return;
-  }
-  if (store.demo) {
-    state.code = 'demo';
-    render();
-    return;
-  }
-  const person = state.person;
-  openDialog(`解锁 ${nameOf(person)} 的行程`, `<form class="modal-body"><label>个人编辑码
-    <input name="code" type="password" maxlength="32" required autocomplete="off" autofocus></label>
-    ${formError}${actions('解锁编辑')}</form>`);
-  submit(async data => {
-    const code = standardCode(data.get('code'));
-    if (!validCode(code) || !await store.check(person, code)) throw new Error('编辑码不正确，请向组织者确认');
-    state.code = code;
-    $('modal').close();
-    render();
-  });
-}
-
-function viewEntry(person, day, slot) {
-  const times = slot === 'all' ? slots : [slot];
-  openDialog(`${nameOf(person)} · ${stamp(day)}`, `<div class="modal-body">
-    ${times.map(time => {
-      const entry = entryAt(person, day, time);
-      return `<div><b>${slotLabels[time]}</b> · ${html(placeName(entry))}
-        ${entry?.note ? `<div class="muted">${html(entry.note)}</div>` : ''}</div>`;
-    }).join('')}
-    <div class="form-actions"><button type="button" data-close>关闭</button>
-      ${state.person === person ? '<button type="button" class="primary" id="view-unlock">输入编辑码</button>' : ''}</div></div>`);
-  $('view-unlock')?.addEventListener('click', askCode);
-}
-
 function editEntry(person, day, time = 'all', batch = false) {
-  if (!own(person)) return viewEntry(person, day, time);
+  if (!state.ready) return;
   const dayEntries = slots.map(slot => entryAt(person, day, slot));
   const mixed = time === 'all' && !sameDay(dayEntries);
   const entry = batch || mixed ? null : entryAt(person, day, time === 'all' ? slots[0] : time);
 
   openDialog(batch ? '批量编辑行程' : '编辑行程', `<form class="modal-body">
-    <p>${html(nameOf(person))}${batch ? '' : ' · ' + stamp(day)}</p>
+    ${batch
+      ? `<label>人员<select name="person" required autofocus>${option('', '选择人员')}
+          ${state.people.map(member => option(member.id, member.name)).join('')}</select></label>`
+      : `<p>${html(nameOf(person))} · ${stamp(day)}</p>`}
     <div class="form-row" ${batch ? '' : 'hidden'}>
       <label>开始日期<select name="from">${dateOptions}</select></label>
       <label>结束日期<select name="to">${dateOptions}</select></label>
     </div>
     <label>时段<select name="slot">${['all', ...slots].map(slot => option(slot, slotLabels[slot])).join('')}</select></label>
-    <label>地点<select name="location" required autofocus>
+    <label>地点<select name="location" required ${batch ? '' : 'autofocus'}>
       ${option('', '选择地点')}${Object.entries(locations).map(([key, label]) => option(key, label)).join('')}
       ${option('clear', '清除行程')}
     </select></label>
@@ -373,9 +310,11 @@ function editEntry(person, day, time = 'all', batch = false) {
   });
   to.addEventListener('change', updateScope);
   slot.addEventListener('change', () => {
-    const selected = slot.value === 'all' && !sameDay(dayEntries) ? null :
-      entryAt(person, day, slot.value === 'all' ? slots[0] : slot.value);
-    if (!batch) setFields(selected?.location || '', selected?.custom_location || '', selected?.note || '');
+    if (!batch) {
+      const selected = slot.value === 'all' && !sameDay(dayEntries) ? null :
+        entryAt(person, day, slot.value === 'all' ? slots[0] : slot.value);
+      setFields(selected?.location || '', selected?.custom_location || '', selected?.note || '');
+    }
     updateScope();
   });
   place.addEventListener('change', updateScope);
@@ -386,18 +325,12 @@ function editEntry(person, day, time = 'all', batch = false) {
     const custom = location === 'other' ? form.get('custom').trim() : '';
     if (from.value > to.value) throw new Error('结束日期须在开始日期当天或之后');
     if (location === 'other' && !custom) throw new Error('请输入自定义地点');
-    try {
-      await store.save({
-        person, code: state.code, from: from.value, to: to.value, slot: slot.value,
-        location: location === 'clear' ? '' : location, custom, note: form.get('note').trim(),
-      });
-    } catch (error) {
-      if (error.code === '42501') {
-        state.code = '';
-        render();
-      }
-      throw error;
-    }
+    const target = batch ? form.get('person') : person;
+    if (!nameOf(target)) throw new Error('请选择仍在行程表中的人员');
+    await store.save({
+      person: target, linkToken, from: from.value, to: to.value, slot: slot.value,
+      location: location === 'clear' ? '' : location, custom, note: form.get('note').trim(),
+    });
     $('modal').close();
     toast(location === 'clear' ? '行程已清除' : '行程已保存');
     await refresh();
@@ -412,7 +345,7 @@ function manage() {
     ${formError}${actions('进入管理')}</form>`);
   submit(async data => {
     const code = standardCode(data.get('admin'));
-    if (!validCode(code) || !await store.check(null, code)) throw new Error('组织者码不正确');
+    if (!validCode(code) || !await store.checkOrganizer(code)) throw new Error('组织者码不正确');
     state.admin = code;
     manageList();
   });
@@ -420,11 +353,9 @@ function manage() {
 
 function manageList() {
   openDialog('人员管理', `<div class="modal-body">
-    <p class="muted">添加人员后，将新生成的编辑码单独发给该人员。</p>
     <label>选择人员<select id="manage-person">${state.people.map(person => option(person.id, person.name)).join('')}</select></label>
     <div class="form-actions">
       <button type="button" data-admin-action="rename">改名</button>
-      <button type="button" data-admin-action="reset">重置编辑码</button>
       <button type="button" data-admin-action="delete" class="danger">删除</button>
       <button type="button" data-admin-action="add" class="primary">添加人员</button>
     </div></div>`);
@@ -436,10 +367,10 @@ function manageList() {
 
 function manageAction(action, person) {
   const name = nameOf(person);
-  const label = {add: '添加人员', rename: '保存姓名', reset: '生成新编辑码', delete: '删除人员'}[action];
+  const label = {add: '添加人员', rename: '保存姓名', delete: '删除人员'}[action];
   const hasName = ['add', 'rename'].includes(action);
   const content = hasName ? `<label>姓名<input name="name" value="${html(action === 'rename' ? name : '')}" maxlength="24" required autofocus></label>` :
-    `<p>${action === 'delete' ? `删除 ${html(name)} 及其全部行程？` : `为 ${html(name)} 重置编辑码？旧码将立即失效。`}</p>`;
+    `<p>删除 ${html(name)} 及其全部行程？</p>`;
   openDialog(label, `<form class="modal-body">${content}${formError}
     <div class="form-actions"><button type="button" id="manage-back">返回</button>
     <button class="${action === 'delete' ? 'danger' : 'primary'}" type="submit">${label}</button></div></form>`);
@@ -447,29 +378,16 @@ function manageAction(action, person) {
   submit(async data => {
     const newName = data.get('name')?.trim();
     if (hasName && !newName) throw new Error('请输入姓名');
-    let code;
     try {
-      code = await store.manage(state.admin, action, action === 'add' ? '' : person, newName);
+      await store.manage(state.admin, action, action === 'add' ? '' : person, newName);
     } catch (error) {
       if (error.code === '42501') state.admin = '';
       throw error;
     }
-    if (action === 'reset' && state.person === person) state.code = '';
     await refresh();
     if (!state.ready) return;
-    if (!code) {
-      toast(action === 'delete' ? '人员已删除' : '姓名已更新');
-      return manageList();
-    }
-    openDialog('个人编辑码', `<div class="modal-body"><p>${html(newName || name)}</p>
-      <code class="credential">${html(code)}</code><p class="muted">请复制后私下发给本人。关闭后可通过重置生成新码。</p>
-      <div class="form-actions"><button type="button" id="credential-back">返回管理</button>
-      <button type="button" class="primary" id="credential-copy">复制编辑码</button></div></div>`);
-    $('credential-back').addEventListener('click', manageList);
-    $('credential-copy').addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(code); toast('已复制编辑码'); }
-      catch { toast('请手动选择并复制编辑码'); }
-    });
+    toast({add: '人员已添加', rename: '姓名已更新', delete: '人员已删除'}[action]);
+    manageList();
   });
 }
 
@@ -490,19 +408,7 @@ $('modal').addEventListener('cancel', event => {
   if ($('modal').querySelector('[aria-busy="true"]')) event.preventDefault();
 });
 $('modal').addEventListener('close', () => resumeFocus?.focus({preventScroll: true}));
-$('identity').addEventListener('change', event => {
-  state.person = event.target.value;
-  state.code = '';
-  renderControls();
-  renderGrid();
-});
-$('unlock').addEventListener('click', () => {
-  if (state.code) {
-    state.code = '';
-    render();
-  } else askCode();
-});
-$('batch').addEventListener('click', () => editEntry(state.person, state.date, 'all', true));
+$('batch').addEventListener('click', () => editEntry(null, state.date, 'all', true));
 $('manage').addEventListener('click', manage);
 $('city').addEventListener('change', event => {
   state.filter = event.target.value;
@@ -519,8 +425,9 @@ $('view-toggle').addEventListener('click', event => {
   renderGrid();
 });
 $('grid').addEventListener('click', event => {
-  const {edit, day, slot, summaryDay, enterInvite} = event.target.closest('button')?.dataset || {};
-  if (enterInvite !== undefined) askInvite();
+  const button = event.target.closest('button') ||
+    event.target.closest('[data-day-cell]')?.querySelector('[data-slot="all"]');
+  const {edit, day, slot, summaryDay} = button?.dataset || {};
   if (summaryDay) {
     selectDate(summaryDay);
     $('summary-title').scrollIntoView({block: 'nearest'});
@@ -549,29 +456,33 @@ $('export').addEventListener('click', () => {
   }, null, 2), 'application/json'));
 });
 
+function setLoadError(status, message) {
+  state.emptyMessage = message;
+  connection(status, 'error');
+  renderGrid();
+}
+
 render();
 try {
   store = await openStore();
-  renderGrid();
-  if (store.demo || validCode(state.invite)) {
-    try { await connect(state.invite); }
-    catch (error) {
-      connection(error.code === '42501' ? '需要邀请' : '连接失败', 'error');
-      askInvite(error.message);
-    }
+  if (store.demo || validCode(linkToken)) {
+    await connect();
+    setInterval(() => {
+      if (!document.hidden) scheduleRefresh();
+    }, 20000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) scheduleRefresh();
+    });
+    window.addEventListener('online', scheduleRefresh);
+    window.addEventListener('offline', () => connection('已离线', 'error'));
   } else {
-    connection('需要邀请');
-    askInvite();
+    setLoadError('请使用分享链接', '打开同行者发给你的完整行程链接，即可直接查看和编辑。');
   }
-  setInterval(() => {
-    if (!document.hidden) scheduleRefresh();
-  }, 20000);
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) scheduleRefresh();
-  });
-  window.addEventListener('online', scheduleRefresh);
-  window.addEventListener('offline', () => connection('已离线', 'error'));
 } catch (error) {
-  connection('连接失败', 'error');
-  toast(error.message);
+  if (error.code === '42501') {
+    setLoadError('链接已失效', '请打开同行者发给你的最新行程链接。');
+  } else {
+    setLoadError('连接失败', '行程加载失败，请刷新重试。');
+    toast(error.message);
+  }
 }

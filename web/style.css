@@ -24,7 +24,7 @@ small,.muted { color:var(--muted) }
 .topbar { background:#161b17; border-bottom:1px solid var(--border) }
 .top-inner,main,footer { width:min(1480px,100%); margin:auto; padding-inline:clamp(12px,3vw,38px) }
 .top-inner { min-height:70px; display:flex; align-items:center; justify-content:space-between; gap:10px; padding-block:8px }
-.brand,.top-actions,.identity-controls,.table-controls,.summary-actions,.scroll-controls { display:flex; align-items:center; gap:8px }
+.brand,.top-actions,.table-controls,.summary-actions,.scroll-controls { display:flex; align-items:center; gap:8px }
 .brand { gap:11px }
 .brand p,.section-title p { color:var(--muted); font-size:12px }
 .brand-icon { display:grid; place-items:center; width:37px; height:37px; flex:none; background:#293e2d; color:var(--accent); border:1px solid #39553e; border-radius:10px; font-size:12px; font-weight:850; letter-spacing:.04em }
@@ -39,8 +39,7 @@ section + section { margin-top:25px }
 .segmented button { min-height:29px; font-size:12px; background:transparent; border-color:transparent; padding:3px 10px; color:var(--muted); border-radius:6px }
 .segmented button[aria-pressed="true"] { background:#2c382e; color:var(--text); border-color:#405043 }
 .toolbar { padding:9px; border:1px solid var(--border); border-radius:12px 12px 0 0; background:var(--panel); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px }
-.identity-controls,.table-controls { flex-wrap:wrap }
-#identity { width:145px }
+.table-controls { flex-wrap:wrap }
 #city { width:124px }
 .scroll-controls button { width:36px; padding:0; font-size:22px; line-height:1 }
 .grid-frame { max-height:clamp(235px,57vh,680px); overflow:auto; overscroll-behavior:contain; border:1px solid var(--border); border-top:0; scrollbar-color:#56665a #1b231d; scrollbar-width:thin; border-radius:0 0 11px 11px }
@@ -53,7 +52,6 @@ thead th button:hover,thead th button[aria-current="date"] { background:#ffffff0
 .person-col { position:sticky; left:0; width:var(--name-width); min-width:var(--name-width); max-width:var(--name-width); z-index:1; background:#1e2820; padding:8px 10px; box-shadow:2px 0 0 #3b4940 }
 .person-head { z-index:3; background:#28332a; color:var(--muted); font-size:12px }
 .person-name { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-.person-own { color:var(--accent); font-size:11px }
 .date-number { font-size:15px; font-weight:750; font-variant-numeric:tabular-nums }
 .weekday { color:var(--muted); margin-left:4px; font-size:11px }
 .holiday { color:var(--gold) }
@@ -65,6 +63,7 @@ td { padding:5px; height:53px }
 .cell { display:flex; flex-direction:column; gap:3px }
 .place { color:var(--place-text); background:var(--place-bg); border:1px solid var(--place-border); border-radius:5px; display:flex; align-items:center; gap:4px; min-width:0; padding:3px 5px; font-size:11px; min-height:23px; line-height:1.25 }
 button.place { width:100%; text-align:left; white-space:normal }
+button.place[data-slot="all"] { min-height:39px }
 .place .place-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .slot-tag { flex:none; opacity:.78; font-weight:700 }
 .place-note { margin-left:auto; flex:none }
@@ -112,7 +111,6 @@ dialog::backdrop { background:#000a }
 .form-row { display:grid; grid-template-columns:1fr 1fr; gap:8px }
 .form-actions { display:flex; flex-wrap:wrap; gap:7px; justify-content:flex-end; margin-top:4px }
 .form-error { color:#ffb5af; font-size:12px }
-.credential { display:block; overflow-wrap:anywhere; background:#101711; border:1px solid var(--border); padding:8px; border-radius:6px; user-select:all }
 .empty-state { color:var(--muted); padding:10px }
 #toast { position:fixed; z-index:5; inset:auto 12px 15px auto; max-width:calc(100% - 24px); background:#2e4332; color:#e2fce4; padding:9px 13px; border:1px solid #709376; border-radius:8px }
 .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0 }
@@ -128,9 +126,8 @@ dialog::backdrop { background:#000a }
   .status { font-size:10px }
   .status::before { margin-right:3px }
   .toolbar { padding:6px }
-  .identity-controls,.table-controls { gap:5px }
+  .table-controls { gap:5px }
   .toolbar button,.toolbar select { font-size:12px; padding-inline:7px }
-  #identity { width:109px }
   #city { width:105px }
   table { --name-width:76px; --date-width:95px }
   .person-col { padding-inline:6px }

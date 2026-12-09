@@ -24,7 +24,7 @@ async function cloudStore({url, key}) {
     const {data, error} = await client.rpc('trip_' + name, args);
     if (error) {
       const message = {
-        '42501': error.message, '23505': '这个姓名已存在', '23514': '请检查输入的长度和内容',
+        '42501': error.message, 'P0002': error.message, '23505': '这个姓名已存在', '23514': '请检查输入的长度和内容',
         'PGRST202': '数据库尚未完成初始化',
       }[error.code] ?? '请求失败，请检查连接或稍后重试';
       throw Object.assign(new Error(message), {code: error.code});
@@ -35,11 +35,11 @@ async function cloudStore({url, key}) {
   return {
     demo: false,
     snapshot: invite => rpc('snapshot', {p_invite: invite}),
-    check: (person, code) => rpc('check_code', {p_person: person || null, p_code: code}),
+    checkOrganizer: code => rpc('check_organizer', {p_code: code}),
     manage: (code, action, person, name) =>
       rpc('manage', {p_code: code, p_action: action, p_person: person || null, p_name: name || null}),
-    save: ({person, code, from, to, slot, location, custom, note}) => rpc('save', {
-      p_person: person, p_code: code, p_from: from, p_to: to, p_slot: slot,
+    save: ({person, linkToken, from, to, slot, location, custom, note}) => rpc('save_shared', {
+      p_person: person, p_link: linkToken, p_from: from, p_to: to, p_slot: slot,
       p_location: location || null, p_custom: custom, p_note: note,
     }),
     subscribe(change, status) {
@@ -56,7 +56,7 @@ function demoStore() {
   return {
     demo: true,
     snapshot: async () => structuredClone(data),
-    check: async () => true,
+    checkOrganizer: async () => true,
     subscribe: () => () => {},
     async manage(_code, action, id, name) {
       if (name && data.people.some(person => person.id !== id && person.name.toLowerCase() === name.toLowerCase())) {
@@ -68,7 +68,6 @@ function demoStore() {
         data.people = data.people.filter(person => person.id !== id);
         data.entries = data.entries.filter(entry => entry.person_id !== id);
       }
-      return ['add', 'reset'].includes(action) ? '示例模式可直接解锁' : null;
     },
     async save({person, from, to, slot, location, custom, note}) {
       const activeSlots = slot === 'all' ? slots : [slot];
