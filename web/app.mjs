@@ -11,6 +11,7 @@ const option = (value, label) => `<option value="${html(value)}">${html(label)}<
 const dateOptions = dates.map(date => option(date, `${formatDate(date)} 周${weekday(date)}`)).join('');
 const english = {morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening'};
 const linkToken = new URLSearchParams(location.hash.slice(1)).get('invite') || '';
+window.addEventListener('hashchange', () => location.reload());
 const state = {
   people: [], entries: [], index: new Map(), date: dates[0], mode: 'overview', filter: '',
   admin: '', emptyMessage: '正在载入行程…',
