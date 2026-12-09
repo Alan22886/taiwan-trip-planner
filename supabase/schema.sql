@@ -156,10 +156,21 @@ grant execute on function public.trip_check_code(uuid, text) to anon, authentica
 grant execute on function public.trip_manage(text, text, uuid, text) to anon, authenticated;
 grant execute on function public.trip_save(uuid, text, date, date, text, text, text, text) to anon, authenticated;
 
+create table public.trip_revision (
+  singleton boolean primary key default true check (singleton),
+  revision bigint not null default 0
+);
+insert into public.trip_revision default values;
+alter table public.trip_revision enable row level security;
+revoke all on public.trip_revision from public, anon, authenticated;
+grant select on public.trip_revision to anon, authenticated;
+create policy trip_read_revision on public.trip_revision for select to anon, authenticated using (true);
+alter publication supabase_realtime add table public.trip_revision;
+
 create function trip_private.signal_change() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  perform realtime.send('{}'::jsonb, 'changed', 'taiwan-trip-updates', false);
+  update public.trip_revision set revision = revision + 1 where singleton;
   return null;
 end;
 $$;

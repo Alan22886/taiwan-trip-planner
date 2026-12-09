@@ -44,7 +44,7 @@ async function cloudStore({url, key}) {
     }),
     subscribe(change, status) {
       const channel = client.channel('taiwan-trip-updates')
-        .on('broadcast', {event: 'changed'}, change)
+        .on('postgres_changes', {event: 'UPDATE', schema: 'public', table: 'trip_revision'}, change)
         .subscribe(state => status(state === 'SUBSCRIBED'));
       return () => client.removeChannel(channel);
     },

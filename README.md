@@ -32,7 +32,7 @@ python3 -m http.server 8080 --directory dist
 
 ## 初始化 Supabase
 
-1. 建立独立 Supabase 项目，免费方案可供小规模使用。确认 Data API 和 Realtime 已启用，并在 Realtime 设置允许公共频道。频道只发送空的变更通知，行程内容通过带邀请码的请求获取。
+1. 建立独立 Supabase 项目，免费方案可供小规模使用。确认 Data API 和 Realtime 已启用，并在 Realtime 设置允许公共频道。Realtime 只推送独立版本计数表的变化，行程内容通过带邀请码的请求获取。
 2. 在 SQL Editor 运行 [schema.sql](supabase/schema.sql) 一次。也可用已登录的 Supabase CLI 执行 `supabase db query --linked --project-ref YOUR_PROJECT --file supabase/schema.sql`。
 3. 分别运行 [invite-code.sql](supabase/invite-code.sql) 与 [organizer-code.sql](supabase/organizer-code.sql)，私下保存结果。重复执行会轮换各自的码。把邀请链接写成 `https://OWNER.github.io/REPO/#invite=邀请码`。整个小组使用同一个链接，个人编辑码分别发给本人。
 4. 数据表启用 RLS，浏览器角色无直接读写权限。读、个人编辑、人员管理分别通过服务器验证邀请码、个人编辑码、组织者码。数据库只存验证码的 SHA-256 哈希。仅把 Supabase `sb_publishable_` 公钥放进前端，数据库密码、访问令牌、组织者码及个人编辑码应留在私下渠道。
@@ -40,7 +40,7 @@ python3 -m http.server 8080 --directory dist
 
 ## 数据导入、导出与备份
 
-在网页点「导出」下载 CSV 或 JSON。CSV 可供查阅，带版本的 JSON 保存人员、三个时段的地点和备注，可恢复到空行程表。JSON 不含编辑凭据 。
+在网页点「导出」下载 CSV 或 JSON。CSV 可供查阅，带版本的 JSON 保存人员、三个时段的地点和备注，可恢复到空行程表。JSON 不含编辑凭据。
 
 旧版 `{people:[{name,days:{日期:地点}}]}` 和本站 JSON 均可导入。旧版地点扩展到三个时段，空白日期保留为空。先初始化目标数据库，再把 SQL 输出保存在安全的临时位置并运行。
 
